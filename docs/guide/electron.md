@@ -30,6 +30,15 @@ When running from an asar archive, building from source is always disabled, sinc
 It's important to make sure that the native binaries are not packed into the asar archive.
 If you're using the scaffolded Electron app, this is already taken care of.
 
+## Utility Processes and the `RunAsNode` Fuse
+By default, `node-llama-cpp` tests a binary that may not be compatible with the current system in a child process before loading it.
+This test process cannot be started from an Electron [utility process](https://www.electronjs.org/docs/latest/api/utility-process)
+when the `RunAsNode` [fuse](https://www.electronjs.org/docs/latest/tutorial/fuses) is disabled,
+so the test is skipped automatically there.
+
+You can also skip the test explicitly by using the [`skipBinaryTest`](../api/type-aliases/LlamaOptions.md#skipbinarytest) option when calling [`getLlama`](../api/functions/getLlama.md).
+Skipping the test means that the process may crash if the binary is not compatible with the current system.
+
 ## Customizing Prebuilt Binaries
 If you'd like to use `llama.cpp` with custom CMake build options,
 you need to build all the binaries you want to ship to users before packaging your Electron app.
