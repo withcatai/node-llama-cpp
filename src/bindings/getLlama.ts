@@ -138,6 +138,21 @@ export type LlamaOptions = {
     skipDownload?: boolean,
 
     /**
+     * Load existing binaries without first testing them in a separate process.
+     *
+     * By default, a binary that may not be compatible with the current system is tested in a child process before it's loaded,
+     * so an incompatible binary can be skipped instead of crashing the current process.
+     * Enable this option if the test process cannot be started in your environment
+     * (for example, in an Electron utility process when the `RunAsNode` fuse is disabled),
+     * at the risk that the process crashes if the binary is incompatible.
+     *
+     * The test is skipped automatically inside an Electron utility process.
+     *
+     * Disabled by default.
+     */
+    skipBinaryTest?: boolean,
+
+    /**
      * The maximum number of threads to use for the Llama instance.
      *
      * Set to `0` to have no thread limit.
@@ -513,6 +528,7 @@ export async function getLlamaForOptions({
     usePrebuiltBinaries = true,
     progressLogs = "stderr",
     skipDownload = defaultSkipDownload,
+    skipBinaryTest = false,
     maxThreads,
     vramPadding = defaultLlamaVramPadding,
     ramPadding = defaultLlamaRamPadding,
@@ -541,6 +557,7 @@ export async function getLlamaForOptions({
     if (usePrebuiltBinaries == null) usePrebuiltBinaries = true;
     if (progressLogs == null) progressLogs = "stderr";
     if (skipDownload == null) skipDownload = defaultSkipDownload;
+    if (skipBinaryTest == null) skipBinaryTest = false;
     if (vramPadding == null) vramPadding = defaultLlamaVramPadding;
     if (ramPadding == null) ramPadding = defaultLlamaRamPadding;
     if (debug == null) debug = defaultLlamaCppDebugMode;
@@ -589,6 +606,7 @@ export async function getLlamaForOptions({
                     usePrebuiltBinaries: false,
                     progressLogs,
                     skipDownload,
+                    skipBinaryTest,
                     maxThreads,
                     vramPadding,
                     ramPadding,
@@ -609,6 +627,7 @@ export async function getLlamaForOptions({
                     usePrebuiltBinaries,
                     progressLogs,
                     skipDownload,
+                    skipBinaryTest,
                     maxThreads,
                     vramPadding,
                     ramPadding,
@@ -665,6 +684,7 @@ export async function getLlamaForOptions({
                 numa,
                 tempDir,
                 pipeBinaryTestErrorLogs,
+                skipBinaryTest,
                 experimentalOptions
             });
 
@@ -829,6 +849,7 @@ async function loadExistingLlamaBinary({
     numa,
     tempDir,
     pipeBinaryTestErrorLogs,
+    skipBinaryTest,
     experimentalOptions
 }: {
     buildOptions: BuildOptions,
@@ -848,6 +869,7 @@ async function loadExistingLlamaBinary({
     numa?: LlamaNuma,
     tempDir: LlamaOptions["tempDir"],
     pipeBinaryTestErrorLogs: boolean,
+    skipBinaryTest: boolean,
     experimentalOptions?: LlamaExperimentalOptions
 }) {
     const buildFolderName = await getBuildFolderNameForBuildOptions(buildOptions);
@@ -859,7 +881,7 @@ async function loadExistingLlamaBinary({
     if (localBuildBinPath != null) {
         try {
             const buildMetadata = await getLocalBuildBinaryBuildMetadata(buildFolderName.withCustomCmakeOptions);
-            const shouldTestBinaryBeforeLoading = getShouldTestBinaryBeforeLoading({
+            const shouldTestBinaryBeforeLoading = !skipBinaryTest && getShouldTestBinaryBeforeLoading({
                 isPrebuiltBinary: false,
                 platform,
                 platformInfo,
@@ -921,7 +943,7 @@ async function loadExistingLlamaBinary({
         if (prebuiltBinDetails != null) {
             try {
                 const buildMetadata = await getPrebuiltBinaryBuildMetadata(prebuiltBinDetails.folderPath, prebuiltBinDetails.folderName);
-                const shouldTestBinaryBeforeLoading = getShouldTestBinaryBeforeLoading({
+                const shouldTestBinaryBeforeLoading = !skipBinaryTest && getShouldTestBinaryBeforeLoading({
                     isPrebuiltBinary: true,
                     platform,
                     platformInfo,
