@@ -34,9 +34,7 @@ If you're using the scaffolded Electron app, this is already taken care of.
 By default, `node-llama-cpp` tests a binary that may not be compatible with the current system in a child process before loading it.
 This test process cannot be started from an Electron [utility process](https://www.electronjs.org/docs/latest/api/utility-process)
 when the `RunAsNode` [fuse](https://www.electronjs.org/docs/latest/tutorial/fuses) is disabled,
-so the test is skipped automatically there.
-
-You can also skip the test explicitly by using the [`skipBinaryTest`](../api/type-aliases/LlamaOptions.md#skipbinarytest) option when calling [`getLlama`](../api/functions/getLlama.md).
+so only in that case the test is skipped and a warning is logged (this detection requires Electron 44.4.0 or later).
 Skipping the test means that the process may crash if the binary is not compatible with the current system.
 
 ## Customizing Prebuilt Binaries
