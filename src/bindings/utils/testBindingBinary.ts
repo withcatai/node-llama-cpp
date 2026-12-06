@@ -3,7 +3,7 @@ import {fileURLToPath} from "url";
 import {createRequire} from "module";
 import path from "path";
 import {getConsoleLogPrefix} from "../../utils/getConsoleLogPrefix.js";
-import {runningInBun, runningInElectron, runningInElectronUtilityProcess} from "../../utils/runtime.js";
+import {runningInBun, runningInElectron, isElectronUtilityWithRunAsNodeDisabled} from "../../utils/runtime.js";
 import {BuildGpu} from "../types.js";
 import {LlamaLogLevelToAddonLogLevel} from "../Llama.js";
 import {defaultBindingTestLogLevel, newGithubIssueUrl} from "../../config.js";
@@ -36,12 +36,10 @@ export async function testBindingBinary(
         return true;
     }
 
-    if (runningInElectronUtilityProcess) {
-        // the test process cannot be forked from a utility process when the `RunAsNode` fuse is disabled:
-        // `child_process.fork` would start another instance of the app instead of the test process
+    if (isElectronUtilityWithRunAsNodeDisabled()) {
         console.warn(
             getConsoleLogPrefix() +
-            "An Electron utility process is detected, so testing a binding binary with the current system prior to importing it cannot be done.\n" +
+            "An Electron utility process with the RunAsNode fuse disabled is detected, so testing a binding binary with the current system prior to importing it cannot be done.\n" +
             getConsoleLogPrefix() +
             "Assuming the test passed with the risk that the process may crash due to an incompatible binary."
         );
