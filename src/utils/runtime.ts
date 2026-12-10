@@ -8,3 +8,21 @@ export const runningInsideAsar = runningInElectron && __filename.toLowerCase().i
 export const runningInBun = process.versions.bun != null;
 export const runningInNode = !runningInElectron && !runningInBun;
 
+export function isElectronUtilityWithRunAsNodeDisabled(): boolean {
+    try {
+        const electronProcess = process as NodeJS.Process & {
+            type?: string,
+            _linkedBinding?: (name: string) => {
+                isRunAsNodeEnabled?: () => boolean
+            }
+        };
+
+        return process.versions.electron != null &&
+            electronProcess.type === "utility" &&
+            electronProcess
+                ._linkedBinding?.("electron_common_features")
+                ?.isRunAsNodeEnabled?.() === false;
+    } catch {
+        return false;
+    }
+}
