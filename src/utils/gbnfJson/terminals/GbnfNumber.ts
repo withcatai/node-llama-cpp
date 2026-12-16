@@ -17,7 +17,9 @@ export class GbnfNumber extends GbnfTerminal {
         if (this.allowFractional)
             return num + ' ("." [0-9]{1,16})?' + exponent;
 
-        return num + exponent;
+        // no exponent: `1e-1` is `0.1` and `1e400` is `Infinity`, neither of which is an integer,
+        // so an exponent would let the model generate a value that fails the schema validation
+        return num;
     }
 
     protected override getRuleName(): string {
