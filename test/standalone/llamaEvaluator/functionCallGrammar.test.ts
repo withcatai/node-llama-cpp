@@ -67,7 +67,7 @@ describe("grammar for functions", () => {
           val0 ::= "\\"good\\""
           val1 ::= "\\"bad\\""
           rule0 ::= ( val0 | val1 )
-          integer-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
+          integer-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15})
           whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
           whitespace-b-0-4-rule ::= [\\n] | [ ]?"
         `
