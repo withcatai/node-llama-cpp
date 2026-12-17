@@ -356,6 +356,9 @@ export class ModelDownloader {
                 this._downloader!.on("progress", this._onDownloadProgress);
 
             await this._downloader!.download();
+
+            // canceling the download makes it resolve instead of reject
+            signal?.throwIfAborted();
         } catch (err) {
             if (signal?.aborted)
                 throw signal.reason;
@@ -641,6 +644,9 @@ export class CombinedModelDownloader {
                 this._downloader!.on("progress", this._onDownloadProgress);
 
             await this._downloader!.download();
+
+            // canceling the download makes it resolve instead of reject
+            signal?.throwIfAborted();
         } catch (err) {
             if (signal?.aborted)
                 throw signal.reason;
