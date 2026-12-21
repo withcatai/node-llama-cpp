@@ -92,21 +92,31 @@ When we encounter an error, like an unrecognized fruit, we have to communicate i
 so we return a text response explaining what went wrong. Throwing an error will just abort the generation, so avoid doing that if you want the generation to continue.
 
 ## Function Parameters
-All the parameters passed to a function are considered required by the schema.
-This is intentional because many models struggle to use optional parameters effectively.
+All fields are required by default, even if a schema contains a `required` array.
+This default is stricter than standard JSON Schema, where a missing `required` list means every property is optional.
+To allow a field to be omitted, set `allowOptionalProperties: true` on that object and list the required keys.
+The same object-schema rules also apply to [`llama.createGrammarForJsonSchema(...)`](./grammar.md#json-schema).
 
-The generation process works like this: the model is provided with an existing state and is tasked with generating a completion to that state.
-Each generation depends on the previous one, requiring alignment with the existing state.
-The model must pass the parameters in the order they are defined, but it may not always be aware of all the possible parameters.
-As a result, after a parameter value is generated, the next parameter is "forced" on the model, requiring the model to generate its value.
-This method ensures that the model adheres to the schema, even if it doesn't fully comprehend it.
+```typescript
+const params = {
+    type: "object",
+    properties: {
+        path: {type: "string"},
+        timeoutMs: {type: "integer"}
+    },
+    allowOptionalProperties: true,
+    required: ["path"]
+} as const;
+```
 
-Optional properties can introduce unpredictability.
-Whether the model decides to generate an optional property or is forced to do so can be random, leading to inconsistent results.
+With this schema the model may omit `timeoutMs`. An explicit `null` is still invalid.
+An empty `required` list allows every field to be omitted. An absent `required` list keeps every field required.
+The model must emit supplied fields in declaration order. Nested objects opt in independently.
+Optional fields require a closed object without `minProperties` or `maxProperties`.
 
-To address cases involving optional values, it is recommended to use [`oneOf`](../api/type-aliases/GbnfJsonOneOfSchema.md).
-This allows the model to either set the property to `null` or assign it a value,
-ensuring that the model deliberately chooses the outcome rather than leaving it to chance.
+Optional properties can still be harder for some models, because the model chooses whether to emit each field.
+If a field should always be considered, keep it required.
+[`oneOf`](../api/type-aliases/GbnfJsonOneOfSchema.md) remains useful when the model should make an explicit choice between `null` and a value.
 
 Let's see an example of how to use [`oneOf`](../api/type-aliases/GbnfJsonOneOfSchema.md) to handle an optional parameter:
 ```typescript

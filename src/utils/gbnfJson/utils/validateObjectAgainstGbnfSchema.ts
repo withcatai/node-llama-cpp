@@ -5,6 +5,7 @@ import {
     isGbnfJsonFormatStringSchema, isGbnfJsonRefSchema, GbnfJsonRefSchema
 } from "../types.js";
 import {DefScopeDefs, joinDefs} from "./defsScope.js";
+import {resolveGbnfJsonObjectRequiredKeys} from "./resolveGbnfJsonObjectRequiredKeys.js";
 
 
 export function validateObjectAgainstGbnfSchema(object: any, schema: unknown): boolean;
@@ -160,8 +161,8 @@ function validateObject<T extends GbnfJsonObjectSchema>(
     defs: Record<string, GbnfJsonSchema> = {},
     defScopeDefs: DefScopeDefs = new DefScopeDefs()
 ): object is GbnfJsonSchemaToType<T> {
-    if (typeof object !== "object" || object === null)
-        throw new TechnicalValidationError(`Expected an object but got "${typeof object}"`);
+    if (typeof object !== "object" || object === null || Array.isArray(object))
+        throw new TechnicalValidationError(`Expected an object but got "${Array.isArray(object) ? "array" : typeof object}"`);
 
     let res = true;
 
@@ -188,12 +189,18 @@ function validateObject<T extends GbnfJsonObjectSchema>(
         }
     }
 
-    const missingKeys = schemaKeys.filter((key) => !objectKeysSet.has(key));
+    const optionalRequiredKeys = resolveGbnfJsonObjectRequiredKeys(schema);
+    const requiredKeys = optionalRequiredKeys == null
+        ? schemaKeys
+        : schemaKeys.filter((key) => optionalRequiredKeys.has(key));
+    const missingKeys = requiredKeys.filter((key) => !objectKeysSet.has(key));
     if (missingKeys.length > 0)
         throw new TechnicalValidationError(`Missing keys: ${missingKeys.map((key) => JSON.stringify(key)).join(", ")}`);
 
-    for (const key of schemaKeys)
-        res &&= validateObjectWithGbnfSchema(object[key], schema.properties![key]!, currentDefs, defScopeDefs);
+    for (const key of schemaKeys) {
+        if (objectKeysSet.has(key))
+            res &&= validateObjectWithGbnfSchema(object[key], schema.properties![key]!, currentDefs, defScopeDefs);
+    }
 
     if (schema.additionalProperties != null && schema.additionalProperties !== false) {
         if (objectKeys.length < minProperties) {

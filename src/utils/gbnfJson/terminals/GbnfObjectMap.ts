@@ -10,7 +10,7 @@ import {GbnfCommaWhitespace} from "./GbnfCommaWhitespace.js";
 
 
 export class GbnfObjectMap extends GbnfTerminal {
-    public readonly fields: Array<Readonly<{key: GbnfString | GbnfStringValue, value: GbnfTerminal, required: true}>>;
+    public readonly fields: Array<Readonly<{key: GbnfString | GbnfStringValue, value: GbnfTerminal, required: boolean}>>;
     public readonly additionalProperties?: GbnfTerminal;
     public readonly minProperties: number;
     public readonly maxProperties?: number;
@@ -20,7 +20,7 @@ export class GbnfObjectMap extends GbnfTerminal {
         fields, additionalProperties, minProperties = 0, maxProperties,
         scopeState = new GbnfJsonScopeState()
     }: {
-        fields: Array<Readonly<{key: GbnfString | GbnfStringValue, value: GbnfTerminal, required: true}>>,
+        fields: Array<Readonly<{key: GbnfString | GbnfStringValue, value: GbnfTerminal, required: boolean}>>,
         additionalProperties?: GbnfTerminal,
         minProperties?: number, maxProperties?: number,
         scopeState?: GbnfJsonScopeState
@@ -33,8 +33,9 @@ export class GbnfObjectMap extends GbnfTerminal {
         this.maxProperties = maxProperties == null ? undefined : Math.floor(maxProperties);
         this.scopeState = scopeState;
 
-        if (this.minProperties < this.fields.length)
-            this.minProperties = this.fields.length;
+        const requiredCount = fields.filter((field) => field.required).length;
+        if (this.minProperties < requiredCount)
+            this.minProperties = requiredCount;
 
         if (this.maxProperties != null && this.maxProperties < this.minProperties)
             this.maxProperties = this.minProperties;
@@ -57,6 +58,66 @@ export class GbnfObjectMap extends GbnfTerminal {
         const getCommaWhitespaceRuleName = (newScope: boolean, newLine: "before" | "after" | false) => (
             getCommaWhitespaceRule(newScope, newLine).resolve(grammarGenerator)
         );
+
+        if (this.fields.some((field) => !field.required)) {
+            // Schema conversion rejects these combinations first. The terminal still
+            // refuses them so a directly constructed optional object cannot ignore the bounds.
+            const requiredCount = this.fields.filter((field) => field.required).length;
+            if (this.additionalProperties != null || this.maxProperties != null || this.minProperties > requiredCount)
+                throw new Error("Optional fields require a closed object without minProperties or maxProperties");
+
+            const comma = getCommaWhitespaceRuleName(true, "before");
+            const close = new GbnfGrammar([getWhitespaceRuleName(false, "before"), '"}"']).resolve(grammarGenerator);
+            const resolveBalancedAlternatives = (parts: string[]) => {
+                let current = parts;
+
+                while (current.length > 1) {
+                    const next: string[] = [];
+                    for (let i = 0; i < current.length; i += 2) {
+                        if (i + 1 === current.length)
+                            next.push(current[i]!);
+                        else
+                            next.push(new GbnfGrammar([current[i]!, "|", current[i + 1]!]).resolve(grammarGenerator));
+                    }
+                    current = next;
+                }
+
+                return current[0]!;
+            };
+
+            // Build each suffix from the end. Optional runs use a balanced alternation
+            // so skip branches do not form a native rule chain deeper than 256.
+            // Each field still re-pairs the current suffix alternatives, so construction
+            // work can grow quadratically over a long optional run. Only the final root
+            // alternatives are emitted.
+            let laterMembers: string[] = [];
+            let laterCanClose = true;
+            for (let i = this.fields.length - 1; i >= 0; i--) {
+                const {key, value, required} = this.fields[i]!;
+                const continuation = laterMembers.length === 0
+                    ? close
+                    : laterCanClose
+                        ? resolveBalancedAlternatives([
+                            close,
+                            new GbnfGrammar([comma, resolveBalancedAlternatives(laterMembers)]).resolve(grammarGenerator)
+                        ])
+                        : new GbnfGrammar([comma, resolveBalancedAlternatives(laterMembers)]).resolve(grammarGenerator);
+                const member = new GbnfGrammar([
+                    key.getGrammar(grammarGenerator), '":"', "[ ]?", value.resolve(grammarGenerator), continuation
+                ]).resolve(grammarGenerator);
+
+                laterMembers = required ? [member] : [member, ...laterMembers];
+                laterCanClose = required ? false : laterCanClose;
+            }
+
+            const suffixStart = laterMembers.length === 0
+                ? close
+                : laterCanClose
+                    ? resolveBalancedAlternatives([...laterMembers, close])
+                    : resolveBalancedAlternatives(laterMembers);
+
+            return new GbnfGrammar(['"{"', getWhitespaceRuleName(true, "before"), suffixStart]).getGrammar();
+        }
 
         const objectItemsGrammar: string[] = [];
         for (const {key, value} of this.fields) {

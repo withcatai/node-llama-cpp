@@ -82,6 +82,10 @@ Workarounds for the missing features that you can implement with the supported s
 
 To see what subset of the JSON schema spec is supported, see the [`GbnfJsonSchema` type](../api/type-aliases/GbnfJsonSchema.md) and follow its sub-types.
 
+Object properties are required by default, even if the schema includes a `required` array.
+To allow declared properties to be omitted, set `allowOptionalProperties: true` and list the required keys.
+See [Function Parameters](./function-calling.md#function-parameters) for the opt-in rules and limitations.
+
 ```typescript
 import {fileURLToPath} from "url";
 import path from "path";

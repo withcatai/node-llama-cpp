@@ -111,6 +111,9 @@ export type GbnfJsonObjectSchema<
      * ensure to inform the model as part of the prompt or `description`
      * what your expectations are regarding the number of keys in the object.
      * Not doing this may lead to hallucinations.
+     *
+     * Cannot be used when `allowOptionalProperties` is `true` and any declared property is omitted from `required`.
+     * A complete `required` list keeps every property required, so these counts remain available.
      */
     readonly minProperties?: number,
 
@@ -121,17 +124,30 @@ export type GbnfJsonObjectSchema<
      * ensure to inform the model as part of the prompt or `description`
      * what your expectations are regarding the number of keys in the object.
      * Not doing this may lead to hallucinations.
+     *
+     * Cannot be used when `allowOptionalProperties` is `true` and any declared property is omitted from `required`.
+     * A complete `required` list keeps every property required, so these counts remain available.
      */
     readonly maxProperties?: number,
 
     /**
-     * `required` is always set to all keys in `properties`, and setting it has no effect.
+     * Honor the `required` list for this object.
      *
-     * This limitation is due to how the generation works, and may be fixed in the future.
+     * By default every declared property is required, even if `required` is set.
+     * Set this to `true` to allow properties omitted from `required` to be left out.
+     * If `required` is omitted, every property remains required.
+     * Use `required: []` to allow every property to be omitted.
      *
-     * This key is part of the type to avoid breaking exiting code (though it was never actually used in the past),
-     * and will be removed in the future.
-     * @deprecated
+     * Optional properties require a closed object: `additionalProperties` must be unset or `false`,
+     * and `minProperties` or `maxProperties` cannot be used.
+     */
+    readonly allowOptionalProperties?: boolean,
+
+    /**
+     * Required property names.
+     *
+     * Used only when `allowOptionalProperties` is `true`.
+     * Otherwise every declared property is required and this list is ignored.
      */
     readonly required?: readonly Keys[],
 
@@ -340,14 +356,67 @@ type ArrayTypeToType<
             );
 
 
+type IsUnion<T, TCopy = T> = T extends any
+    ? ([TCopy] extends [T] ? false : true)
+    : never;
+
+type IsPreciseRequiredTuple<T> =
+    IsUnion<T> extends true
+        ? false
+        : T extends readonly string[]
+            ? (number extends T["length"]
+                ? false
+                : T extends readonly []
+                    ? true
+                    : {
+                        [Index in keyof T]: Index extends `${number}`
+                            ? (T[Index] extends string
+                                ? (string extends T[Index]
+                                    ? false
+                                    : IsUnion<T[Index]> extends true
+                                        ? false
+                                        : undefined extends T[Index]
+                                            ? false
+                                            : true)
+                                : false)
+                            : true
+                    }[number] extends true
+                        ? true
+                        : false)
+            : false;
+
+type OptionalPropertiesDefinitelyDisabled<T> =
+    true extends NonNullable<T extends {readonly allowOptionalProperties?: infer Flag} ? Flag : undefined>
+        ? false
+        : true;
+
+type RequiredListDefinitelyAbsent<T> =
+    "required" extends keyof T
+        ? [NonNullable<T["required"]>] extends [never]
+            ? true
+            : false
+        : true;
+
 type GbnfJsonObjectSchemaToType<
     T extends GbnfJsonObjectSchema<string, Record<any, any>>,
     Defs extends GbnfJsonDefList<Defs> = {},
     Props extends Readonly<Record<string, GbnfJsonSchema>> | undefined = T["properties"],
     AdditionalProps extends true | false | GbnfJsonSchema | undefined = T["additionalProperties"],
-    PropsMap = Props extends undefined
+    Declared = Props extends undefined
         ? {}
         : {-readonly [P in keyof Props]: GbnfJsonSchemaToTSType<Props[P], CombineDefs<Defs, T["$defs"]>>},
+    PropsMap = OptionalPropertiesDefinitelyDisabled<T> extends true
+        ? Declared
+        : RequiredListDefinitelyAbsent<T> extends true
+            ? Declared
+            : T extends {readonly allowOptionalProperties: true, readonly required: infer RequiredKeys}
+                ? (IsPreciseRequiredTuple<RequiredKeys> extends true
+                    ? Partial<Declared> & Pick<
+                        Declared,
+                        Extract<RequiredKeys extends readonly string[] ? RequiredKeys[number] : never, keyof Declared>
+                    >
+                    : Partial<Declared>)
+                : Partial<Declared>,
     Res = AdditionalProps extends undefined | false
         ? PropsMap
         : AdditionalProps extends true
