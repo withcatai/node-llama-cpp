@@ -84,19 +84,20 @@ jobs:
             os: xcode-27
             artifact: "mac-arm64"
           - name: "Ubuntu riscv64"
-            os: ubuntu-24.04-riscv
+            # os: ubuntu-24.04-riscv
+            os: ubuntu-24.04
             artifact: "linux-riscv64"
 
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
-        if: matrix.config.artifact != 'linux-riscv64'
+        if: matrix.config.os != 'ubuntu-24.04-riscv'
         with:
           node-version: "22"
           package-manager-cache: false
 
       - name: Install Node.js (riscv64 unofficial build)
-        if: matrix.config.artifact == 'linux-riscv64'
+        if: matrix.config.os == 'ubuntu-24.04-riscv'
         run: |
           set -e
           need=24.10.0
@@ -193,7 +194,7 @@ jobs:
       # which only exist in GCC 14+. The runner defaults to GCC 13, so make
       # gcc-14/g++-14 the default compilers (same as upstream build-riscv).
       - name: Install dependencies on Ubuntu riscv64
-        if: matrix.config.name == 'Ubuntu riscv64'
+        if: matrix.config.os == 'ubuntu-24.04-riscv'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake build-essential ninja-build libtbb-dev gcc-14 g++-14 retry
@@ -272,6 +273,12 @@ jobs:
           cmake --version
           uname -mprs
 
+      - name: Set up QEMU for riscv64 on non-native runners
+        if: matrix.config.artifact == 'linux-riscv64' && matrix.config.os != 'ubuntu-24.04-riscv'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: riscv64
+
       - name: Setup & Build
         id: build
         shell: bash
@@ -280,15 +287,15 @@ jobs:
           ARTIFACT_NAME: ${{ matrix.config.artifact }}
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
         run: |
-          if [ "$ARTIFACT_NAME" = "linux-riscv64" ]; then
+          if [ "$ARTIFACT_NAME" = "linux-riscv64" ] && [ "$(uname -m)" = "riscv64" ]; then
             # The unofficial riscv64 Node runtime intermittently throws internal
             # TypeErrors during npm ci (e.g. "key.match is not a function")
             retry --times=3 npm ci
-          else
+          elif [ "$ARTIFACT_NAME" != "linux-riscv64" ]; then
             npm ci
           fi
 
-          npx zx -y <<'EOF'
+          npx --yes zx@8.8.5 <<'EOF'
 
           async function getLatestNodeVersions(maxDate) {
             const res = await fetch("https://nodejs.org/dist/index.json");
@@ -333,6 +340,30 @@ jobs:
             await $`node ./dist/cli/cli.js source build --ciMode --noUsageExample --arch ${arch} --nodeTarget ${nodeTarget} ${flags}`;
           }
 
+          async function buildBinaryInDocker(platform, arch, flags = [], nodeTarget = nodeVersion) {
+            const script = `
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils git python3 cmake build-essential ninja-build libtbb-dev gcc-14 g++-14 retry
+              update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-14 100
+              update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-14 100
+              git config --global --add safe.directory /work/llama/llama.cpp
+              NODE_VER=v24.16.0
+              need=24.10.0
+              if ! command -v node >/dev/null 2>&1 ||
+                 [ "$(printf '%s\\n' "$need" "$(node -p 'process.versions.node')" | sort -V | head -1)" != "$need" ]; then
+                curl -fsSL -o /tmp/node.tar.xz "https://unofficial-builds.nodejs.org/download/release/$NODE_VER/node-$NODE_VER-linux-$ARCH.tar.xz"
+                mkdir -p /opt/node
+                tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
+                export PATH=/opt/node/bin:$PATH
+              fi
+              test "$(node -p 'process.arch')" = "$ARCH"
+              retry --times=3 npm ci
+              node ./dist/cli/cli.js source build --ciMode --noUsageExample --arch "$ARCH" --nodeTarget "$NODE_TARGET" "$@"
+            `;
+            await $`docker run --rm --platform ${platform} --mount type=bind,source=${process.cwd()},target=/work -w /work -e CI=true -e ELECTRON_SKIP_BINARY_DOWNLOAD=1 -e ARCH=${arch} -e NODE_TARGET=${nodeTarget} ubuntu:24.04 bash -ec ${script} -- ${flags}`;
+            await $`sudo chown -R ${process.getuid()}:${process.getgid()} llama/localBuilds`;
+          }
+
           // build binaries
           if (process.env.ARTIFACT_NAME === "win-1") {
             await buildBinary("x64", ["--gpu", "false"]);
@@ -355,7 +386,10 @@ jobs:
           } else if (process.env.ARTIFACT_NAME === "mac-arm64") {
             await buildBinary("arm64", ["--gpu", "metal"]);
           } else if (process.env.ARTIFACT_NAME === "linux-riscv64") {
-            await buildBinary("riscv64", ["--gpu", "false"]);
+            if (process.arch === "riscv64")
+              await buildBinary("riscv64", ["--gpu", "false"]);
+            else
+              await buildBinaryInDocker("linux/riscv64", "riscv64", ["--gpu", "false"]);
           }
 
           // move binaries to bins
