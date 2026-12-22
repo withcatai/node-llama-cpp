@@ -3,6 +3,7 @@ import {
     isGbnfJsonEnumSchema, isGbnfJsonFormatStringSchema, isGbnfJsonObjectSchema, isGbnfJsonOneOfSchema, isGbnfJsonRefSchema
 } from "./gbnfJson/types.js";
 import {DefScopeDefs, joinDefs} from "./gbnfJson/utils/defsScope.js";
+import {resolveGbnfJsonObjectRequiredKeys} from "./gbnfJson/utils/resolveGbnfJsonObjectRequiredKeys.js";
 
 const maxTypeRepetition = 10;
 
@@ -72,6 +73,7 @@ function _getTypeScriptTypeStringForGbnfJsonSchema(
         defScopeDefs.registerDefs(currentDefs);
 
         let addNewline = false;
+        const required = resolveGbnfJsonObjectRequiredKeys(schema);
         const valueTypes = Object.entries(schema.properties ?? {})
             .map(([propName, propSchema]) => {
                 const escapedValue = JSON.stringify(propName) ?? "";
@@ -81,7 +83,8 @@ function _getTypeScriptTypeStringForGbnfJsonSchema(
                 if (keyText === "" || valueType === "")
                     return "";
 
-                const mapping = keyText + ": " + valueType;
+                const optional = required != null && !required.has(propName);
+                const mapping = keyText + (optional ? "?: " : ": ") + valueType;
 
                 const description: string[] = (propSchema.description != null && propSchema.description !== "")
                     ? [propSchema.description]

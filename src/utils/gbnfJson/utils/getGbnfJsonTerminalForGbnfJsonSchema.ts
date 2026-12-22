@@ -19,6 +19,7 @@ import {GbnfRef} from "../terminals/GbnfRef.js";
 import {getGbnfJsonTerminalForLiteral} from "./getGbnfJsonTerminalForLiteral.js";
 import {GbnfJsonScopeState} from "./GbnfJsonScopeState.js";
 import {joinDefs} from "./defsScope.js";
+import {resolveGbnfJsonObjectRequiredKeys} from "./resolveGbnfJsonObjectRequiredKeys.js";
 
 const maxNestingScope = 512;
 
@@ -98,6 +99,8 @@ export function getGbnfJsonTerminalForGbnfJsonSchema(
         const currentDefs = joinDefs(defs, schema.$defs);
         grammarGenerator.registerDefs(currentDefs);
 
+        const required = resolveGbnfJsonObjectRequiredKeys(schema);
+
         let maxProperties = schema.maxProperties;
         if (schema.properties != null && maxProperties != null && maxProperties < propertiesEntries.length) {
             console.warn(
@@ -112,7 +115,7 @@ export function getGbnfJsonTerminalForGbnfJsonSchema(
         return new GbnfObjectMap({
             fields: propertiesEntries.map(([propName, propSchema]) => {
                 return {
-                    required: true,
+                    required: required?.has(propName) ?? true,
                     key: new GbnfStringValue(propName),
                     value: getGbnfJsonTerminalForGbnfJsonSchema(
                         propSchema,
