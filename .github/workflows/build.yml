@@ -84,8 +84,8 @@ jobs:
             os: xcode-27
             artifact: "mac-arm64"
           - name: "Ubuntu riscv64"
-            # os: ubuntu-24.04-riscv
-            os: ubuntu-24.04
+            # os: ubuntu-24.04
+            os: ubuntu-24.04-riscv
             artifact: "linux-riscv64"
 
     steps:
