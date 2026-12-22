@@ -402,7 +402,7 @@ function fromOpenAiMessagesToChatHistory({
             if (toolCallId == null) {
                 if (toolCallIndex === foundToolIndex)
                     return message;
-                else if (foundToolIndex > foundToolIndex)
+                else if (foundToolIndex > toolCallIndex)
                     return undefined;
             } else if (message?.tool_call_id === toolCallId)
                 return message;
