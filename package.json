@@ -211,7 +211,7 @@
     "semver": "^7.7.1",
     "simple-git": "^4.0.2",
     "slice-ansi": "^8.0.0",
-    "stdout-update": "^4.0.1",
+    "stdout-update": "4.0.1",
     "strip-ansi": "^7.2.0",
     "validate-npm-package-name": "^7.0.2",
     "which": "^6.0.1",
