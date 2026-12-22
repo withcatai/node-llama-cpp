@@ -81,7 +81,7 @@ jobs:
             os: macos-15-intel
             artifact: "mac-x64"
           - name: "macOS arm64"
-            os: macos-26
+            os: xcode-27
             artifact: "mac-arm64"
           - name: "Ubuntu riscv64"
             os: ubuntu-24.04-riscv
