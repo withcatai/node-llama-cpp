@@ -3,7 +3,7 @@ import {fileURLToPath} from "url";
 import {createRequire} from "module";
 import path from "path";
 import {getConsoleLogPrefix} from "../../utils/getConsoleLogPrefix.js";
-import {runningInBun, runningInElectron} from "../../utils/runtime.js";
+import {runningInBun, runningInElectron, isElectronUtilityWithRunAsNodeDisabled} from "../../utils/runtime.js";
 import {BuildGpu} from "../types.js";
 import {LlamaLogLevelToAddonLogLevel} from "../Llama.js";
 import {defaultBindingTestLogLevel, newGithubIssueUrl} from "../../config.js";
@@ -31,6 +31,17 @@ export async function testBindingBinary(
             "Assuming the test passed with the risk that the process may crash due to an incompatible binary.\n" +
             getConsoleLogPrefix() +
             'To resolve this issue, make sure that "node-llama-cpp" is not bundled together with other code and is imported as an external module with its original file structure.'
+        );
+
+        return true;
+    }
+
+    if (isElectronUtilityWithRunAsNodeDisabled()) {
+        console.warn(
+            getConsoleLogPrefix() +
+            "An Electron utility process with the RunAsNode fuse disabled is detected, so testing a binding binary with the current system prior to importing it cannot be done.\n" +
+            getConsoleLogPrefix() +
+            "Assuming the test passed with the risk that the process may crash due to an incompatible binary."
         );
 
         return true;
