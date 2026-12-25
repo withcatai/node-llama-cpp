@@ -135,7 +135,7 @@ export abstract class ChatWrapper {
     }
 
     /** @internal */
-    protected _generateFunctionCallResult(functionName: string, functionParams: any, rawResult: string): LlamaText {
+    protected _generateFunctionCallResult(functionName: string, functionParams: any, rawResult: string | LlamaText): LlamaText {
         function resolveParameters(text: string | LlamaText) {
             return LlamaText(text)
                 .mapValues((value) => {
