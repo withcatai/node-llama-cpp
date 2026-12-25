@@ -239,4 +239,16 @@ describe("Llama3_1ChatWrapper", () => {
           ])
         `);
     });
+
+    test("should zero-pad the day in the date lines", () => {
+        const chatWrapper = new Llama3_1ChatWrapper({
+            todayDate: new Date("2024-07-05T00:00:00"),
+            cuttingKnowledgeDate: new Date("2024-07-01T00:00:00Z")
+        });
+        const {contextText} = chatWrapper.generateContextState({
+            chatHistory: [{type: "user", text: "Hi there!"}]
+        });
+
+        expect(contextText.toString()).toContain("Cutting Knowledge Date: 01 Jul 2024\nToday Date: 05 Jul 2024");
+    });
 });

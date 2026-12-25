@@ -386,7 +386,7 @@ export class Llama3_1ChatWrapper extends ChatWrapper {
 }
 
 function formatDate(date: Date, timezone?: "UTC") {
-    const day = date.toLocaleDateString("en-US", {day: "numeric", timeZone: timezone});
+    const day = date.toLocaleDateString("en-US", {day: "numeric", timeZone: timezone}).padStart(2, "0");
     const month = date.toLocaleDateString("en-US", {month: "short", timeZone: timezone});
     const year = date.toLocaleDateString("en-US", {year: "numeric", timeZone: timezone});
     return `${day} ${month} ${year}`;
