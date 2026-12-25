@@ -26,8 +26,8 @@ export class Gemma4ChatWrapper extends ChatWrapper {
                 emptyCallParamsPlaceholder: undefined
             },
             result: {
-                prefix: LlamaText(new SpecialTokensText("<tool_response>response:"), "{{functionName}}", "{"),
-                suffix: LlamaText(new SpecialTokensText("}</tool_response>"))
+                prefix: LlamaText(new SpecialTokensText("<|tool_response>response:"), "{{functionName}}", "{"),
+                suffix: LlamaText(new SpecialTokensText("}<tool_response|>"))
             }
         },
         segments: {
@@ -175,6 +175,18 @@ export class Gemma4ChatWrapper extends ChatWrapper {
         );
     }
 
+    public override generateFunctionCallResult(functionName: string, functionParams: any, result: any): LlamaText {
+        // Preserve JSON serialization of tool results (e.g. toJSON and omitted undefined properties).
+        const value = result === undefined || typeof result === "string"
+            ? result
+            : JSON.parse(JSON.stringify(result));
+        const fields = value != null && typeof value === "object" && !Array.isArray(value)
+            ? value
+            : {value};
+
+        return this._generateFunctionCallResult(functionName, functionParams, formatToolResponseFields(fields));
+    }
+
     public override generateModelResponseText(modelResponse: ChatModelResponse["response"], useRawValues: boolean = true): LlamaText {
         return this._getModelResponse(modelResponse, useRawValues, false, false);
     }
@@ -269,4 +281,30 @@ export class Gemma4ChatWrapper extends ChatWrapper {
             ]
         ];
     }
+}
+
+function formatToolResponseFields(fields: object): LlamaText {
+    const entries = Object.entries(fields)
+        .sort(([a], [b]) => {
+            // Gemma's template uses Jinja's case-insensitive dictsort.
+            const left = a.toLowerCase();
+            const right = b.toLowerCase();
+
+            return left < right ? -1 : left > right ? 1 : 0;
+        });
+
+    return LlamaText.joinValues(",", entries.map(([key, value]) => [key, ":", formatToolResponseValue(value)]));
+}
+
+function formatToolResponseValue(value: unknown): LlamaText {
+    if (typeof value === "string")
+        return LlamaText(new SpecialTokensText('<|"|>'), value, new SpecialTokensText('<|"|>'));
+
+    if (Array.isArray(value))
+        return LlamaText("[", LlamaText.joinValues(",", value.map(formatToolResponseValue)), "]");
+
+    if (value != null && typeof value === "object")
+        return LlamaText("{", formatToolResponseFields(value), "}");
+
+    return LlamaText(value === undefined ? "void" : String(value));
 }
