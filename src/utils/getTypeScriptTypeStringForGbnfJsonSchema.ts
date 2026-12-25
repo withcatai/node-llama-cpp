@@ -155,7 +155,11 @@ function _getTypeScriptTypeStringForGbnfJsonSchema(
             : schema.additionalProperties === true
                 ? "{[key: string]: any}"
                 : schema.additionalProperties != null
-                    ? ["{[key: string]: ", _getTypeScriptTypeStringForGbnfJsonSchema(schema.additionalProperties), "}"].join("")
+                    ? [
+                        "{[key: string]: ",
+                        _getTypeScriptTypeStringForGbnfJsonSchema(schema.additionalProperties, printedDefs, currentDefs, defScopeDefs),
+                        "}"
+                    ].join("")
                     : undefined;
 
         if (valueTypes.length === 0 && additionalPropertiesMapSyntax != null)
@@ -172,7 +176,8 @@ function _getTypeScriptTypeStringForGbnfJsonSchema(
             return "[]";
 
         if (schema.prefixItems != null && schema.prefixItems.length > 0) {
-            const valueTypes = schema.prefixItems.map((item) => _getTypeScriptTypeStringForGbnfJsonSchema(item));
+            const valueTypes = schema.prefixItems
+                .map((item) => _getTypeScriptTypeStringForGbnfJsonSchema(item, printedDefs, currentDefs, defScopeDefs));
 
             const restType = schema.items != null
                 ? _getTypeScriptTypeStringForGbnfJsonSchema(schema.items, printedDefs, currentDefs, defScopeDefs)
