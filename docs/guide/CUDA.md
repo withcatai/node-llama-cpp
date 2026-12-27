@@ -132,6 +132,19 @@ This error usually happens when the CUDA version you have installed on your mach
 
 To resolve this issue, you can either [update your CUDA installation](https://developer.nvidia.com/cuda-downloads) to the latest version (recommended) or [build `node-llama-cpp` on your machine](#building) against the CUDA version you have installed.
 
+### Fix the `the provided PTX was compiled with an unsupported toolchain` Error {#fix-cuda-unsupported-toolchain}
+This error usually happens when the CUDA version supported by your NVIDIA driver is older than the CUDA version used in the prebuilt binaries supplied by `node-llama-cpp`.
+
+The prebuilt binary may still load successfully in this case, and the process then aborts on the first evaluation.
+
+To check the CUDA version supported by your driver, look for `CUDA Version` in the output of this command:
+```shell
+nvidia-smi
+```
+
+To resolve this issue, you can either update your NVIDIA drivers to the latest version from the [NVIDIA Driver Downloads](https://www.nvidia.com/en-us/drivers/) page (recommended),
+or [build `node-llama-cpp` on your machine](#building) using a CUDA Toolkit version that your driver supports.
+
 ### Fix the `Binary GPU type mismatch. Expected: cuda, got: false` Error {#fix-cuda-gpu-type-mismatch}
 This error usually happens when you have multiple conflicting CUDA versions installed on your machine.
 
