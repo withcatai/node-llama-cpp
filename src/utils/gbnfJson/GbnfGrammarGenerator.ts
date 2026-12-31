@@ -8,9 +8,14 @@ export class GbnfGrammarGenerator {
     public defRuleNames = new MultiKeyMap<[string, GbnfJsonSchema], string | null>();
     public defScopeDefs = new MultiKeyMap<[string, GbnfJsonSchema], Record<string, GbnfJsonSchema>>();
     public usedRootRuleName: boolean = false;
+    public readonly allowTwoSpaceIndentation: boolean;
     private ruleId: number = 0;
     private valueRuleId: number = 0;
     private defRuleId: number = 0;
+
+    public constructor({allowTwoSpaceIndentation = false}: {allowTwoSpaceIndentation?: boolean} = {}) {
+        this.allowTwoSpaceIndentation = allowTwoSpaceIndentation;
+    }
 
     public generateRuleName() {
         const ruleId = this.ruleId;

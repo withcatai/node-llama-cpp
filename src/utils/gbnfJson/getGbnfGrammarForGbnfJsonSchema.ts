@@ -6,13 +6,13 @@ import {GbnfJsonScopeState} from "./utils/GbnfJsonScopeState.js";
 
 export function getGbnfGrammarForGbnfJsonSchema(schema: Readonly<GbnfJsonSchema>, {
     allowNewLines = true,
-    scopePadSpaces = 4
+    scopePadSpaces
 }: {
     allowNewLines?: boolean,
     scopePadSpaces?: number
 } = {}): string {
-    const grammarGenerator = new GbnfGrammarGenerator();
-    const scopeState = new GbnfJsonScopeState({allowNewLines, scopePadSpaces});
+    const grammarGenerator = new GbnfGrammarGenerator({allowTwoSpaceIndentation: scopePadSpaces === undefined});
+    const scopeState = new GbnfJsonScopeState({allowNewLines, scopePadSpaces: scopePadSpaces ?? 4});
     const rootTerminal = getGbnfJsonTerminalForGbnfJsonSchema(schema, grammarGenerator, scopeState);
     const rootGrammar = rootTerminal.resolve(grammarGenerator, true);
 

@@ -1,4 +1,5 @@
 import {GbnfTerminal} from "../GbnfTerminal.js";
+import {GbnfGrammarGenerator} from "../GbnfGrammarGenerator.js";
 import {GbnfJsonScopeState} from "../utils/GbnfJsonScopeState.js";
 import {GbnfGrammar} from "./GbnfGrammar.js";
 import {GbnfWhitespace} from "./GbnfWhitespace.js";
@@ -19,9 +20,9 @@ export class GbnfCommaWhitespace extends GbnfTerminal {
         this.newLine = newLine;
     }
 
-    public getGrammar(): string {
+    public getGrammar(grammarGenerator: GbnfGrammarGenerator): string {
         return new GbnfGrammar([
-            '","', new GbnfWhitespace(this.scopeState, {newLine: this.newLine}).getGrammar()
+            '","', new GbnfWhitespace(this.scopeState, {newLine: this.newLine}).getGrammar(grammarGenerator)
         ]).getGrammar();
     }
 

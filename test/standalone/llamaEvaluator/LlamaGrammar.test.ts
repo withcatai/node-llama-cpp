@@ -4,6 +4,26 @@ import {getTestLlama} from "../../utils/getTestLlama.js";
 
 
 describe("grammar for JSON schema", () => {
+    test("accepts two-space indentation for array items", async () => {
+        const llama = await getTestLlama();
+        const grammar = await llama.createGrammarForJsonSchema({
+            type: "object",
+            properties: {
+                labels: {
+                    type: "array",
+                    items: {enum: ["PlayMusic", "GetWeather"]}
+                }
+            },
+            required: ["labels"]
+        });
+        const value = {labels: ["PlayMusic", "GetWeather"]};
+
+        for (const indent of [2, 4, "\t", undefined])
+            expect(grammar._testText(JSON.stringify(value, undefined, indent) + "\n".repeat(4))).to.eql(true);
+
+        expect(grammar._testText(JSON.stringify(value, undefined, 3) + "\n".repeat(4))).to.eql(false);
+    });
+
     test("object", async () => {
         const llama = await getTestLlama();
         const grammar = new LlamaJsonSchemaGrammar(llama, {
@@ -111,16 +131,16 @@ describe("grammar for JSON schema", () => {
           string-rule ::= "\\"" string-char-rule* "\\""
           null-rule ::= "null"
           rule0 ::= ( string-rule | null-rule )
-          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
           integer-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
           fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
           boolean-rule ::= "true" | "false"
           val0 ::= "\\"good\\""
           val1 ::= "\\"bad\\""
           rule1 ::= ( val0 | val1 )
-          comma-whitespace-b-2-4-rule ::= "," ([\\n] (" "{8} | "\\t\\t") | [ ]?)
-          whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
-          whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+          comma-whitespace-b-2-4-rule ::= "," ([\\n] ("    " ("    ")? | "\\t\\t") | [ ]?)
+          whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
+          whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
           rule2 ::= "[" whitespace-b-2-4-rule ( string-rule ( comma-whitespace-b-2-4-rule string-rule )* )? whitespace-b-1-4-rule "]"
           whitespace-b-0-4-rule ::= [\\n] | [ ]?"
         `);
@@ -226,11 +246,11 @@ describe("grammar for JSON schema", () => {
           "root ::= "[" whitespace-b-1-4-rule ( rule1 ( comma-whitespace-b-1-4-rule rule1 )* )? whitespace-b-0-4-rule "]" "\\n\\n\\n\\n" [\\n]*
           string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
           string-rule ::= "\\"" string-char-rule* "\\""
-          whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
-          whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+          whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
+          whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
           rule0 ::= "{" whitespace-b-2-4-rule "\\"message\\"" ":" [ ]? string-rule whitespace-b-1-4-rule "}"
           rule1 ::= ( rule0 | string-rule )
-          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
           whitespace-b-0-4-rule ::= [\\n] | [ ]?"
         `);
 
@@ -325,12 +345,12 @@ describe("grammar for JSON schema", () => {
 
         expect(grammar.grammar).toMatchInlineSnapshot(`
           "root ::= "{" whitespace-b-1-4-rule "\\"onlyPositiveText\\"" ":" [ ]? "true" comma-whitespace-b-1-4-rule "\\"onlyNegativeText\\"" ":" [ ]? "false" comma-whitespace-b-1-4-rule "\\"onlyVibe\\"" ":" [ ]? val0 comma-whitespace-b-1-4-rule "\\"onlyNumber\\"" ":" [ ]? "10" comma-whitespace-b-1-4-rule "\\"worstThing\\"" ":" [ ]? null-rule comma-whitespace-b-1-4-rule "\\"withNewLine\\"" ":" [ ]? val1 comma-whitespace-b-1-4-rule "\\"withQuotes\\"" ":" [ ]? val2 whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
-          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
           val0 ::= "\\"good\\""
           null-rule ::= "null"
           val1 ::= "\\"Hooray!\\\\nYes!\\\\t/\\\\\\\\and\\\\\\"and'\\""
           val2 ::= "\\"The message is \\\\\\"Hi!\\\\\\".\\""
-          whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+          whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
           whitespace-b-0-4-rule ::= [\\n] | [ ]?"
         `);
 
@@ -409,12 +429,12 @@ describe("grammar for JSON schema", () => {
 
         expect(grammar.grammar).toMatchInlineSnapshot(`
           "root ::= "{" whitespace-b-1-4-rule "\\"onlyPositiveText\\"" ":" [ ]? "true" comma-whitespace-b-1-4-rule "\\"onlyNegativeText\\"" ":" [ ]? "false" comma-whitespace-b-1-4-rule "\\"onlyVibe\\"" ":" [ ]? val0 comma-whitespace-b-1-4-rule "\\"onlyNumber\\"" ":" [ ]? "10" comma-whitespace-b-1-4-rule "\\"worstThing\\"" ":" [ ]? null-rule comma-whitespace-b-1-4-rule "\\"withNewLine\\"" ":" [ ]? val1 comma-whitespace-b-1-4-rule "\\"withQuotes\\"" ":" [ ]? val2 whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
-          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
           val0 ::= "\\"good\\""
           null-rule ::= "null"
           val1 ::= "\\"Hooray!\\\\nYes!\\\\t/\\\\\\\\\\""
           val2 ::= "\\"The message is \\\\\\"Hi!\\\\\\".\\""
-          whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+          whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
           whitespace-b-0-4-rule ::= [\\n] | [ ]?"
         `);
 
@@ -494,12 +514,12 @@ describe("grammar for JSON schema", () => {
 
         expect(grammar.grammar).toMatchInlineSnapshot(`
           "root ::= "{" whitespace-b-1-4-rule "\\"onlyPositiveText\\"" ":" [ ]? "true" comma-whitespace-b-1-4-rule "\\"onlyNegativeText\\"" ":" [ ]? "false" comma-whitespace-b-1-4-rule "\\"onlyVibe\\"" ":" [ ]? val0 comma-whitespace-b-1-4-rule "\\"onlyNumber\\"" ":" [ ]? "10" comma-whitespace-b-1-4-rule "\\"worstThing\\"" ":" [ ]? null-rule comma-whitespace-b-1-4-rule "\\"withNewLine\\"" ":" [ ]? val1 comma-whitespace-b-1-4-rule "\\"withQuotes\\"" ":" [ ]? val2 whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
-          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+          comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
           val0 ::= "\\"good\\""
           null-rule ::= "null"
           val1 ::= "\\"Hooray!\\\\nYes!\\\\t/\\\\\\\\\\""
           val2 ::= "\\"The message is \\\\\\"Hi!\\\\\\".\\""
-          whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+          whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
           whitespace-b-0-4-rule ::= [\\n] | [ ]?"
         `);
 
@@ -575,14 +595,14 @@ describe("grammar for JSON schema", () => {
               rule1 ::= string-rule ":" [ ]? any-json-s-0-4-rule
               rule2 ::= "{" whitespace-no-new-lines-rule ( rule1 ( comma-whitespace-no-new-lines-rule rule1 )* )? whitespace-no-new-lines-rule "}"
               any-json-s-0-4-rule ::= ( string-rule | fractional-number-rule | boolean-rule | null-rule | rule0 | rule2 )
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?
               rule3 ::= "[" whitespace-b-1-4-rule ( any-json-s-0-4-rule ( comma-whitespace-b-1-4-rule any-json-s-0-4-rule )* )? whitespace-b-0-4-rule "]"
               rule4 ::= "{" whitespace-b-1-4-rule ( rule1 ( comma-whitespace-b-1-4-rule rule1 )* )? whitespace-b-0-4-rule "}"
               any-json-0-4-rule ::= ( string-rule | fractional-number-rule | boolean-rule | null-rule | rule3 | rule4 )
-              comma-whitespace-b-2-4-rule ::= "," ([\\n] (" "{8} | "\\t\\t") | [ ]?)
-              whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
+              comma-whitespace-b-2-4-rule ::= "," ([\\n] ("    " ("    ")? | "\\t\\t") | [ ]?)
+              whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
               rule5 ::= "[" whitespace-b-2-4-rule ( any-json-0-4-rule ( comma-whitespace-b-2-4-rule any-json-0-4-rule )* )? whitespace-b-1-4-rule "]"
               rule6 ::= "[" whitespace-b-2-4-rule any-json-0-4-rule ( comma-whitespace-b-2-4-rule any-json-0-4-rule ){1,} whitespace-b-1-4-rule "]""
             `);
@@ -718,11 +738,11 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"simple\\"" ":" [ ]? rule0 comma-whitespace-b-1-4-rule "\\"withMinItems\\"" ":" [ ]? rule1 comma-whitespace-b-1-4-rule "\\"withMaxItems\\"" ":" [ ]? rule2 comma-whitespace-b-1-4-rule "\\"withMinAndMaxItems\\"" ":" [ ]? rule3 comma-whitespace-b-1-4-rule "\\"withEqualMinAndMaxItems\\"" ":" [ ]? rule4 whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-2-4-rule ::= "," ([\\n] (" "{8} | "\\t\\t") | [ ]?)
-              whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              comma-whitespace-b-2-4-rule ::= "," ([\\n] ("    " ("    ")? | "\\t\\t") | [ ]?)
+              whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               rule0 ::= "[" whitespace-b-2-4-rule ( string-rule ( comma-whitespace-b-2-4-rule string-rule )* )? whitespace-b-1-4-rule "]"
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               rule1 ::= "[" whitespace-b-2-4-rule string-rule ( comma-whitespace-b-2-4-rule string-rule ){1,} whitespace-b-1-4-rule "]"
               rule2 ::= "[" whitespace-b-2-4-rule ( string-rule ( comma-whitespace-b-2-4-rule string-rule ){0,2} )? whitespace-b-1-4-rule "]"
               rule3 ::= "[" whitespace-b-2-4-rule string-rule ( comma-whitespace-b-2-4-rule string-rule ){1,2} whitespace-b-1-4-rule "]"
@@ -957,14 +977,14 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"simple\\"" ":" [ ]? rule7 comma-whitespace-b-1-4-rule "\\"withAdditionalItems\\"" ":" [ ]? rule9 comma-whitespace-b-1-4-rule "\\"withAdditionalItemsAndMin\\"" ":" [ ]? rule11 comma-whitespace-b-1-4-rule "\\"withAdditionalItemsAndMax\\"" ":" [ ]? rule12 comma-whitespace-b-1-4-rule "\\"withMaxSizeOfPrefixItems\\"" ":" [ ]? rule13 comma-whitespace-b-1-4-rule "\\"withAdditionalItemsAndMaxSizeOfPrefixItems\\"" ":" [ ]? rule13 comma-whitespace-b-1-4-rule "\\"withAdditionalItemsAndMinAndMax\\"" ":" [ ]? rule14 comma-whitespace-b-1-4-rule "\\"withAdditionalItemsAndMinAndMaxEquals\\"" ":" [ ]? rule15 whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-2-4-rule ::= "," ([\\n] (" "{8} | "\\t\\t") | [ ]?)
+              comma-whitespace-b-2-4-rule ::= "," ([\\n] ("    " ("    ")? | "\\t\\t") | [ ]?)
               boolean-rule ::= "true" | "false"
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               null-rule ::= "null"
-              whitespace-b-3-4-rule ::= [\\n] (" "{12} | "\\t"{3}) | [ ]?
-              whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
+              whitespace-b-3-4-rule ::= [\\n] (" "{6} (" "{6})? | "\\t"{3}) | [ ]?
+              whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
               rule0 ::= "{" whitespace-b-3-4-rule "\\"message\\"" ":" [ ]? string-rule whitespace-b-2-4-rule "}"
-              comma-whitespace-b-3-4-rule ::= "," ([\\n] (" "{12} | "\\t"{3}) | [ ]?)
+              comma-whitespace-b-3-4-rule ::= "," ([\\n] (" "{6} (" "{6})? | "\\t"{3}) | [ ]?)
               rule1 ::= "[" whitespace-b-3-4-rule ( string-rule ( comma-whitespace-b-3-4-rule string-rule )* )? whitespace-b-2-4-rule "]"
               comma-whitespace-no-new-lines-rule ::= "," [ ]?
               whitespace-no-new-lines-rule ::= [ ]?
@@ -972,8 +992,8 @@ describe("grammar for JSON schema", () => {
               rule3 ::= string-rule ":" [ ]? any-json-s-0-4-rule
               rule4 ::= "{" whitespace-no-new-lines-rule ( rule3 ( comma-whitespace-no-new-lines-rule rule3 )* )? whitespace-no-new-lines-rule "}"
               any-json-s-0-4-rule ::= ( string-rule | fractional-number-rule | boolean-rule | null-rule | rule2 | rule4 )
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?
               rule5 ::= "[" whitespace-b-1-4-rule ( any-json-s-0-4-rule ( comma-whitespace-b-1-4-rule any-json-s-0-4-rule )* )? whitespace-b-0-4-rule "]"
               rule6 ::= "{" whitespace-b-1-4-rule ( rule3 ( comma-whitespace-b-1-4-rule rule3 )* )? whitespace-b-0-4-rule "}"
@@ -1086,11 +1106,11 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"message\\"" ":" [ ]? string-rule comma-whitespace-b-1-4-rule "\\"percentage\\"" ":" [ ]? fractional-number-rule ( comma-whitespace-b-1-4-rule rule0 )* whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               boolean-rule ::= "true" | "false"
               rule0 ::= string-rule ":" [ ]? boolean-rule
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1190,11 +1210,11 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"message\\"" ":" [ ]? string-rule comma-whitespace-b-1-4-rule "\\"percentage\\"" ":" [ ]? fractional-number-rule comma-whitespace-b-1-4-rule rule0 ( comma-whitespace-b-1-4-rule rule0 ){1,} whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               boolean-rule ::= "true" | "false"
               rule0 ::= string-rule ":" [ ]? boolean-rule
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1301,11 +1321,11 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"message\\"" ":" [ ]? string-rule comma-whitespace-b-1-4-rule "\\"percentage\\"" ":" [ ]? fractional-number-rule ( comma-whitespace-b-1-4-rule rule0 ){0,2} whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               boolean-rule ::= "true" | "false"
               rule0 ::= string-rule ":" [ ]? boolean-rule
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1408,11 +1428,11 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"message\\"" ":" [ ]? string-rule comma-whitespace-b-1-4-rule "\\"percentage\\"" ":" [ ]? fractional-number-rule comma-whitespace-b-1-4-rule rule0 ( comma-whitespace-b-1-4-rule rule0 )? whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               boolean-rule ::= "true" | "false"
               rule0 ::= string-rule ":" [ ]? boolean-rule
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1510,7 +1530,7 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"message\\"" ":" [ ]? string-rule comma-whitespace-b-1-4-rule "\\"percentage\\"" ":" [ ]? fractional-number-rule comma-whitespace-b-1-4-rule rule5 ( comma-whitespace-b-1-4-rule rule5 ){1,} whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               boolean-rule ::= "true" | "false"
               null-rule ::= "null"
@@ -1520,9 +1540,9 @@ describe("grammar for JSON schema", () => {
               rule1 ::= string-rule ":" [ ]? any-json-s-1-4-rule
               rule2 ::= "{" whitespace-no-new-lines-rule ( rule1 ( comma-whitespace-no-new-lines-rule rule1 )* )? whitespace-no-new-lines-rule "}"
               any-json-s-1-4-rule ::= ( string-rule | fractional-number-rule | boolean-rule | null-rule | rule0 | rule2 )
-              comma-whitespace-b-2-4-rule ::= "," ([\\n] (" "{8} | "\\t\\t") | [ ]?)
-              whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              comma-whitespace-b-2-4-rule ::= "," ([\\n] ("    " ("    ")? | "\\t\\t") | [ ]?)
+              whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               rule3 ::= "[" whitespace-b-2-4-rule ( any-json-s-1-4-rule ( comma-whitespace-b-2-4-rule any-json-s-1-4-rule )* )? whitespace-b-1-4-rule "]"
               rule4 ::= "{" whitespace-b-2-4-rule ( rule1 ( comma-whitespace-b-2-4-rule rule1 )* )? whitespace-b-1-4-rule "}"
               any-json-1-4-rule ::= ( string-rule | fractional-number-rule | boolean-rule | null-rule | rule3 | rule4 )
@@ -1618,9 +1638,9 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"message\\"" ":" [ ]? string-rule comma-whitespace-b-1-4-rule "\\"percentage\\"" ":" [ ]? fractional-number-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-rule ::= "\\"" string-char-rule* "\\""
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1772,7 +1792,7 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"text\\"" ":" [ ]? string-2-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-2-rule ::= "\\"" ( string-char-rule ){2,} "\\""
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1861,7 +1881,7 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"text\\"" ":" [ ]? string-0-4-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-0-4-rule ::= "\\"" ( string-char-rule ){0,4} "\\""
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -1951,7 +1971,7 @@ describe("grammar for JSON schema", () => {
               "root ::= "{" whitespace-b-1-4-rule "\\"text\\"" ":" [ ]? string-2-4-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
               string-char-rule ::= [^"\\\\\\x7F\\x00-\\x1F] | "\\\\" ["\\\\/bfnrt] | "\\\\u" [0-9a-fA-F]{4}
               string-2-4-rule ::= "\\"" ( string-char-rule ){2,4} "\\""
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 
@@ -2040,7 +2060,7 @@ describe("grammar for JSON schema", () => {
                 expect(grammar.grammar).toMatchInlineSnapshot(`
                   "root ::= "{" whitespace-b-1-4-rule "\\"text\\"" ":" [ ]? string-format-date-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
                   string-format-date-rule ::= "\\"" [0-9]{4} "-" ("0" [1-9] | "1" [012]) "-" ("0" [1-9] | [12] [0-9] | "3" [01]) "\\""
-                  whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+                  whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
                   whitespace-b-0-4-rule ::= [\\n] | [ ]?"
                 `);
 
@@ -2134,7 +2154,7 @@ describe("grammar for JSON schema", () => {
                 expect(grammar.grammar).toMatchInlineSnapshot(`
                   "root ::= "{" whitespace-b-1-4-rule "\\"text\\"" ":" [ ]? string-format-time-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
                   string-format-time-rule ::= "\\"" ([01] [0-9] | "2" [0-3]) ":" [0-5] [0-9] ":" [0-5] [0-9] ( "." [0-9]{3} )? ("Z" | ("+" | "-") ([01] [0-9] | "2" [0-3]) ":" [0-5] [0-9]) "\\""
-                  whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+                  whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
                   whitespace-b-0-4-rule ::= [\\n] | [ ]?"
                 `);
 
@@ -2243,7 +2263,7 @@ describe("grammar for JSON schema", () => {
                 expect(grammar.grammar).toMatchInlineSnapshot(`
                   "root ::= "{" whitespace-b-1-4-rule "\\"text\\"" ":" [ ]? string-format-date-time-rule whitespace-b-0-4-rule "}" "\\n\\n\\n\\n" [\\n]*
                   string-format-date-time-rule ::= "\\"" [0-9]{4} "-" ("0" [1-9] | "1" [012]) "-" ("0" [1-9] | [12] [0-9] | "3" [01]) "T" ([01] [0-9] | "2" [0-3]) ":" [0-5] [0-9] ":" [0-5] [0-9] ( "." [0-9]{3} )? ("Z" | ("+" | "-") ([01] [0-9] | "2" [0-3]) ":" [0-5] [0-9]) "\\""
-                  whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+                  whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
                   whitespace-b-0-4-rule ::= [\\n] | [ ]?"
                 `);
 
@@ -2446,15 +2466,15 @@ describe("grammar for JSON schema", () => {
               string-rule ::= "\\"" string-char-rule* "\\""
               null-rule ::= "null"
               rule0 ::= ( string-rule | null-rule )
-              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("    " | "\\t") | [ ]?)
+              comma-whitespace-b-1-4-rule ::= "," ([\\n] ("  " ("  ")? | "\\t") | [ ]?)
               integer-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               fractional-number-rule ::= "-"? ("0" | [1-9] [0-9]{0,15}) ("." [0-9]{1,16})? ([eE] [-+]? ("0" | [1-9] [0-9]{0,15}))?
               val0 ::= "\\"good\\""
               val1 ::= "\\"bad\\""
               rule1 ::= ( val0 | val1 )
-              comma-whitespace-b-2-4-rule ::= "," ([\\n] (" "{8} | "\\t\\t") | [ ]?)
-              whitespace-b-2-4-rule ::= [\\n] (" "{8} | "\\t\\t") | [ ]?
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              comma-whitespace-b-2-4-rule ::= "," ([\\n] ("    " ("    ")? | "\\t\\t") | [ ]?)
+              whitespace-b-2-4-rule ::= [\\n] ("    " ("    ")? | "\\t\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               rule2 ::= "[" whitespace-b-2-4-rule ( string-rule ( comma-whitespace-b-2-4-rule string-rule )* )? whitespace-b-1-4-rule "]"
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
@@ -2652,7 +2672,7 @@ describe("grammar for JSON schema", () => {
               rule2 ::= ( val0 | val1 | rule1 )
               rule3 ::= ( string-rule | fractional-number-rule | rule2 )
               def0 ::= rule3
-              whitespace-b-1-4-rule ::= [\\n] ("    " | "\\t") | [ ]?
+              whitespace-b-1-4-rule ::= [\\n] ("  " ("  ")? | "\\t") | [ ]?
               whitespace-b-0-4-rule ::= [\\n] | [ ]?"
             `);
 

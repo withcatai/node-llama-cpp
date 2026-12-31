@@ -73,6 +73,8 @@ console.log(JSON.parse(a2));
 The [`llama.createGrammarForJsonSchema(...)`](../api/classes/Llama.md#creategrammarforjsonschema) creates a [`LlamaJsonSchemaGrammar`](../api/classes/LlamaJsonSchemaGrammar)
 from a GBNF grammar generated a based on the [JSON schema](https://json-schema.org/learn/getting-started-step-by-step) you provide.
 
+For multiline output, the generated grammar allows two spaces, four spaces, or one tab of indentation per nesting level.
+
 It only supports [a subset of the JSON schema spec](../api/type-aliases/GbnfJsonSchema.md),
 but it's enough to generate useful JSON objects using a text generation model.
 
