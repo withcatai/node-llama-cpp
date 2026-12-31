@@ -1,4 +1,5 @@
 import {GbnfTerminal} from "../GbnfTerminal.js";
+import {GbnfGrammarGenerator} from "../GbnfGrammarGenerator.js";
 import {GbnfJsonScopeState} from "../utils/GbnfJsonScopeState.js";
 import {reservedRuleNames} from "./gbnfConsts.js";
 import {GbnfVerbatimText} from "./GbnfVerbatimText.js";
@@ -18,46 +19,39 @@ export class GbnfWhitespace extends GbnfTerminal {
         this.newLine = newLine;
     }
 
-    public getGrammar(): string {
-        return this._getGrammar();
+    public getGrammar(grammarGenerator: GbnfGrammarGenerator): string {
+        return this._getGrammar(grammarGenerator);
     }
 
-    protected override getGrammarFromResolve(): string {
-        return this._getGrammar(false);
+    protected override getGrammarFromResolve(grammarGenerator: GbnfGrammarGenerator): string {
+        return this._getGrammar(grammarGenerator, false);
     }
 
-    private _getGrammar(wrap: boolean = true): string {
-        if (this.scopeState.settings.allowNewLines && this.newLine !== false) {
-            const values = [
-                ...(
-                    this.newLine === "before"
-                        ? ["[\\n]"]
-                        : []
-                ),
-                ...(
-                    this.scopeState.currentNestingScope === 0
-                        ? []
-                        : [
-                            or([
-                                verbatimTextRepetition(" ", this.scopeState.currentNestingScope * this.scopeState.settings.scopePadSpaces),
-                                verbatimTextRepetition("\t", this.scopeState.currentNestingScope)
-                            ])
-                        ]
-                ),
-                ...(
-                    this.newLine === "after"
-                        ? ["[\\n]"]
-                        : []
-                )
-            ];
+    private _getGrammar(grammarGenerator: GbnfGrammarGenerator, wrap: boolean = true): string {
+        const {allowNewLines, scopePadSpaces} = this.scopeState.settings;
+        if (!allowNewLines || this.newLine === false)
+            return "[ ]?";
 
-            return or([
-                values.join(" "),
-                "[ ]?"
-            ], wrap);
+        const values: string[] = [];
+        if (this.newLine === "before")
+            values.push("[\\n]");
+
+        const nestingScope = this.scopeState.currentNestingScope;
+        if (nestingScope !== 0) {
+            const allowTwoSpaces = grammarGenerator.allowTwoSpaceIndentation && scopePadSpaces === 4;
+            const spaces = verbatimTextRepetition(" ", nestingScope * (allowTwoSpaces ? 2 : scopePadSpaces));
+
+            values.push(or([
+                // Share the two-space prefix with the four-space alternative.
+                allowTwoSpaces ? spaces + " (" + spaces + ")?" : spaces,
+                verbatimTextRepetition("\t", nestingScope)
+            ]));
         }
 
-        return "[ ]?";
+        if (this.newLine === "after")
+            values.push("[\\n]");
+
+        return or([values.join(" "), "[ ]?"], wrap);
     }
 
     protected override getRuleName(): string {
